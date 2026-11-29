@@ -104,7 +104,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
 
     const apiUrl =
       import.meta.env.VITE_PROFILE_API_URL ||
-      'https://k8ux1lax2k.execute-api.us-east-1.amazonaws.com/prod/profile';
+      'https://api.valderi.mestre.web.ufersa.dev.br/profile';
 
     try {
       const payload = {

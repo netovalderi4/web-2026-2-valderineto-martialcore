@@ -20,7 +20,7 @@ interface WebSocketResponse {
 
 const PRIMARY_WS_URL =
   import.meta.env.VITE_WEBSOCKET_API_URL ||
-  'wss://api.valderi.mestre.web.ufersa.dev.br/';
+  'wss://chat.valderi.mestre.web.ufersa.dev.br/';
 
 const DIRECT_WS_URL =
   import.meta.env.VITE_WEBSOCKET_API_DIRECT_URL ||
@@ -45,9 +45,15 @@ export function useSenseiWebSocket(selectedModalityName?: string) {
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<number | null>(null);
   const usingDirectFallback = useRef<boolean>(false);
+  const cognitoTokenRef = useRef<string | null>(null);
+  const messagesRef = useRef<ChatMessage[]>(messages);
 
-  // Obtém o token de autenticação (Cognito JWT preferencialmente)
-  const getAuthToken = async (): Promise<string> => {
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  // Obtém EXCLUSIVAMENTE o token JWT gerado pelo AWS Cognito
+  const getCognitoJwtToken = async (): Promise<string | null> => {
     try {
       const session = await fetchAuthSession();
       const token =
@@ -55,14 +61,9 @@ export function useSenseiWebSocket(selectedModalityName?: string) {
         session.tokens?.accessToken?.toString();
       if (token) return token;
     } catch {
-      // Sessão Cognito não ativa ou fallback
+      // Sessão AWS Cognito não ativa
     }
-
-    // Fallbacks: Google ID token ou token de sessão local
-    const googleToken = sessionStorage.getItem('google_id_token');
-    if (googleToken) return googleToken;
-
-    return `martialcore-session-${user?.id || 'guest'}`;
+    return null;
   };
 
   const connect = useCallback(async () => {
@@ -75,7 +76,16 @@ export function useSenseiWebSocket(selectedModalityName?: string) {
     setError(null);
 
     try {
-      const token = await getAuthToken();
+      const token = await getCognitoJwtToken();
+      if (!token) {
+        cognitoTokenRef.current = null;
+        setIsConnected(false);
+        setIsConnecting(false);
+        setError('Chat protegido por JWT do AWS Cognito. Faça login com sua conta Cognito (e-mail e senha) para conversar.');
+        return;
+      }
+
+      cognitoTokenRef.current = token;
       const targetBase = usingDirectFallback.current ? DIRECT_WS_URL : PRIMARY_WS_URL;
       const cleanUrl = targetBase.endsWith('/') ? targetBase.slice(0, -1) : targetBase;
       const fullUrl = `${cleanUrl}/?auth=${encodeURIComponent(token)}`;
@@ -177,11 +187,21 @@ export function useSenseiWebSocket(selectedModalityName?: string) {
       setMessages((prev) => [...prev, userMsg]);
       setIsThinking(true);
 
-      // Envia pelo WebSocket se conectado
+      // Envia pelo WebSocket se conectado (com token JWT do AWS Cognito + histórico de memória)
       if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+        const recentHistory = messagesRef.current
+          .filter((m) => m.id !== 'welcome-msg' && (m.sender === 'user' || m.sender === 'sensei'))
+          .slice(-12)
+          .map((m) => ({
+            role: m.sender === 'sensei' ? 'model' : 'user',
+            text: m.text
+          }));
+
         const payload = {
           action: '$default',
           message: text.trim(),
+          token: cognitoTokenRef.current,
+          history: recentHistory,
           modality: selectedModalityName || 'Geral',
           userName: user?.name || 'Guerreiro'
         };
@@ -194,7 +214,7 @@ export function useSenseiWebSocket(selectedModalityName?: string) {
           {
             id: `err-${Date.now()}`,
             sender: 'system',
-            text: 'Conexão WebSocket oscilou. Tentando reconectar ao Sensei Kuro...',
+            text: 'Conexão WebSocket oscilou. Verifique se você está autenticado via AWS Cognito e tente novamente.',
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             isError: true
           }
@@ -206,11 +226,19 @@ export function useSenseiWebSocket(selectedModalityName?: string) {
   );
 
   const clearMessages = () => {
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN && cognitoTokenRef.current) {
+      socketRef.current.send(
+        JSON.stringify({
+          action: 'clear_memory',
+          token: cognitoTokenRef.current
+        })
+      );
+    }
     setMessages([
       {
         id: 'welcome-msg',
         sender: 'sensei',
-        text: 'Tatame limpo! Como posso auxiliá-lo agora?',
+        text: 'Tatame limpo! Memória reiniciada. Como posso auxiliá-lo agora?',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }
     ]);
