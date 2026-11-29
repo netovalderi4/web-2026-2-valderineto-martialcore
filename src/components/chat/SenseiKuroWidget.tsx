@@ -147,8 +147,8 @@ export const SenseiKuroWidget: React.FC = () => {
 
           {/* Sub-barra informativa de DNS e Rota para Avaliação do Professor */}
           <div className="px-4 py-1.5 bg-zinc-100 dark:bg-zinc-950/80 border-b border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between font-mono">
-            <span className="truncate">DNS: api.valderi.mestre.web.ufersa.dev.br</span>
-            <span className="shrink-0 text-amber-600 dark:text-amber-400 font-bold">Rota: $default</span>
+            <span className="truncate">DNS: chat.valderi.mestre.web.ufersa.dev.br</span>
+            <span className="shrink-0 text-emerald-600 dark:text-emerald-400 font-bold">JWT Cognito • $default</span>
           </div>
 
           {/* Área de Mensagens */}
