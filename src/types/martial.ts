@@ -72,6 +72,8 @@ export interface ClassSchedule {
   enrolledCount: number;
   isGiCompatible?: boolean; // Para BJJ (Gi ou No-Gi)
   openForTrial: boolean; // Aberto a alunos experimentais
+  attendees?: string[]; // Lista de alunos presentes persistida no DynamoDB
+  isPersisted?: boolean; // Indica registro sincronizado com AWS DynamoDB
 }
 
 export interface CheckInRecord {

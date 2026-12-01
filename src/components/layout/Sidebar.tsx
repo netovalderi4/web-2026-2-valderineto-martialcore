@@ -54,6 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       case 'instructor':
         return [
           { id: 'attendance', label: 'Tatame Digital', icon: ClipboardCheck, badge: 'Hoje' },
+          { id: 'schedules', label: 'Turmas & Presença', icon: CalendarDays, badge: 'API' },
           { id: 'evaluations', label: 'Avaliações Técnicas', icon: FileCheck2 },
           { id: 'eligible', label: 'Aptos para Exame', icon: Award, badge: '3' }
         ];
